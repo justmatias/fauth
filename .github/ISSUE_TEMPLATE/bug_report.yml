@@ -1,0 +1,59 @@
+name: Bug report
+description: Report something in fauth that does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. For security vulnerabilities, do not use this form; follow [SECURITY.md](https://github.com/justmatias/fauth/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest code example that reproduces the bug.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Traceback or logs
+      description: Full error output, if any.
+      render: text
+  - type: input
+    id: fauth-version
+    attributes:
+      label: fauth version
+      placeholder: "3.0.0"
+    validations:
+      required: true
+  - type: input
+    id: fastapi-version
+    attributes:
+      label: FastAPI version
+      placeholder: "0.141.1"
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      placeholder: "3.13"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I reproduced this on the latest fauth release.
+          required: true
