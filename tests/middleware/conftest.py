@@ -1,5 +1,6 @@
 # pylint: disable=duplicate-code
 import datetime
+from collections.abc import Callable
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
@@ -63,6 +64,7 @@ def app(
 def app_auto_error_off(
     auth_config: AuthConfig,
     user_loader: FakeUserLoader[DummyUser],
+    provider: AuthProvider[DummyUser],
 ) -> FastAPI:
     _app = FastAPI()
     _app.add_middleware(
@@ -77,6 +79,12 @@ def app_auto_error_off(
         user = getattr(request.state, "user", None)
         token = getattr(request.state, "token", None)
         return {"authenticated": user is not None, "has_token": token is not None}
+
+    @_app.get("/me")
+    async def me(
+        current_user: Annotated[DummyUser, Depends(provider.require_active_user)],
+    ) -> dict[str, Any]:
+        return {"id": str(current_user.id_)}
 
     return _app
 
@@ -144,3 +152,12 @@ def expired_token(auth_config: AuthConfig) -> str:
 @pytest.fixture
 def _populate_user(user_loader: FakeUserLoader[DummyUser], user: DummyUser) -> None:
     user_loader.add_user(str(user.id_), user)
+
+
+@pytest.fixture
+def non_access_token(
+    create_non_access_token: Callable[..., str],
+    auth_config: AuthConfig,
+    user: DummyUser,
+) -> str:
+    return create_non_access_token(sub=str(user.id_), auth_config=auth_config)
