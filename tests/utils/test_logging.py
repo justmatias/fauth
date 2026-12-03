@@ -4,7 +4,7 @@ from fauth.utils import Logger
 
 
 @pytest.mark.asyncio
-async def test_info(
+async def test_logger_records_info_event_when_info_is_called(
     capture_logs: list[dict],
     message: str,
     logger: Logger,
@@ -15,7 +15,7 @@ async def test_info(
 
 
 @pytest.mark.asyncio
-async def test_debug(
+async def test_logger_records_debug_event_when_debug_is_called(
     capture_logs: list[dict],
     message: str,
     logger: Logger,
@@ -26,7 +26,7 @@ async def test_debug(
 
 
 @pytest.mark.asyncio
-async def test_warning(
+async def test_logger_records_warning_event_when_warning_is_called(
     capture_logs: list[dict],
     message: str,
     logger: Logger,
@@ -37,7 +37,7 @@ async def test_warning(
 
 
 @pytest.mark.asyncio
-async def test_error(
+async def test_logger_records_error_event_when_error_is_called(
     capture_logs: list[dict],
     message: str,
     logger: Logger,

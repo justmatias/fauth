@@ -5,13 +5,13 @@ from fastapi.testclient import TestClient
 from .conftest import DummyUser
 
 
-def test_missing_token_returns_401(client: TestClient) -> None:
+def test_middleware_returns_401_when_token_is_missing(client: TestClient) -> None:
     response = client.get("/protected")
     assert response.status_code == 401
     assert response.json()["detail"] == "Not authenticated"
 
 
-def test_malformed_token_returns_401(client: TestClient) -> None:
+def test_middleware_returns_401_when_token_is_malformed(client: TestClient) -> None:
     response = client.get(
         "/protected", headers={"Authorization": "Bearer not-a-valid-jwt"}
     )
@@ -19,7 +19,9 @@ def test_malformed_token_returns_401(client: TestClient) -> None:
     assert response.json()["detail"] == "Invalid token: Failure when decoding token"
 
 
-def test_expired_token_returns_401(client: TestClient, expired_token: str) -> None:
+def test_middleware_returns_401_when_token_is_expired(
+    client: TestClient, expired_token: str
+) -> None:
     response = client.get(
         "/protected", headers={"Authorization": f"Bearer {expired_token}"}
     )
@@ -28,7 +30,7 @@ def test_expired_token_returns_401(client: TestClient, expired_token: str) -> No
 
 
 @pytest.mark.usefixtures("_populate_user")
-def test_valid_token_populates_state(
+def test_middleware_populates_state_when_token_is_valid(
     client: TestClient, user: DummyUser, user_token: str
 ) -> None:
     response = client.get(
@@ -38,7 +40,9 @@ def test_valid_token_populates_state(
     assert response.json()["id"] == str(user.id_)
 
 
-def test_unknown_user_returns_401(client: TestClient, user_token: str) -> None:
+def test_middleware_returns_401_when_user_is_unknown(
+    client: TestClient, user_token: str
+) -> None:
     # user_loader is empty — token is valid but user does not exist
     response = client.get(
         "/protected", headers={"Authorization": f"Bearer {user_token}"}
@@ -47,7 +51,7 @@ def test_unknown_user_returns_401(client: TestClient, user_token: str) -> None:
     assert response.json()["detail"] == "User does not exist"
 
 
-def test_auto_error_off_passes_unauthenticated_request(
+def test_auto_error_off_passes_request_when_token_is_missing(
     app_auto_error_off: FastAPI,
 ) -> None:
     client = TestClient(app_auto_error_off)
@@ -82,14 +86,18 @@ def test_raw_token_stored_on_state_even_when_decode_fails(
     assert response.json()["has_token"] is True
 
 
-def test_excluded_path_bypasses_enforcement(app_with_excludes: FastAPI) -> None:
+def test_middleware_skips_enforcement_when_path_is_excluded(
+    app_with_excludes: FastAPI,
+) -> None:
     client = TestClient(app_with_excludes)
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
 
-def test_non_excluded_path_still_enforced(app_with_excludes: FastAPI) -> None:
+def test_middleware_returns_401_when_path_is_not_excluded(
+    app_with_excludes: FastAPI,
+) -> None:
     client = TestClient(app_with_excludes)
     response = client.get("/protected")
     assert response.status_code == 401
