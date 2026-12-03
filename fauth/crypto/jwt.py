@@ -3,6 +3,7 @@ import uuid
 from typing import Any
 
 import jwt as pyjwt
+from pydantic import ValidationError
 
 from fauth.core import AuthConfig, InvalidTokenError, TokenExpiredError, TokenPayload
 
@@ -122,3 +123,5 @@ def decode_token(
         raise TokenExpiredError("Token has expired") from e
     except pyjwt.InvalidTokenError as e:
         raise InvalidTokenError("Failure when decoding token") from e
+    except ValidationError as e:
+        raise InvalidTokenError("Malformed token payload") from e

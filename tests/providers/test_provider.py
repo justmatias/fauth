@@ -1,10 +1,17 @@
+from collections.abc import Callable
+
 import pytest
 from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
 from fauth.core import AuthConfig
-from fauth.crypto import hash_password
+from fauth.crypto import (
+    create_access_token,
+    create_email_verification_token,
+    create_password_reset_token,
+    hash_password,
+)
 from fauth.providers import AuthProvider, FieldNames
 from tests.conftest import FakeIdentityLoader
 
@@ -290,3 +297,61 @@ def test_get_token_payload_no_token(client: TestClient) -> None:
     response = client.get("/token-payload")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"] == "Not authenticated"
+
+
+@pytest.mark.regression
+@pytest.mark.usefixtures("_populate_user")
+@pytest.mark.parametrize(
+    "path", ["/user", "/active-user", "/admin", "/writer", "/token-payload"]
+)
+def test_protected_route_returns_401_when_token_is_not_access(
+    client: TestClient, path: str, non_access_token: str
+) -> None:
+    response = client.get(path, headers={"Authorization": f"Bearer {non_access_token}"})
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.json()["detail"].startswith("Invalid token: Expected access got")
+
+
+@pytest.mark.usefixtures("_populate_user")
+@pytest.mark.parametrize(
+    "path", ["/user", "/active-user", "/admin", "/writer", "/token-payload"]
+)
+def test_protected_route_returns_200_when_token_is_access(
+    client: TestClient, path: str, user_token: str
+) -> None:
+    response = client.get(path, headers={"Authorization": f"Bearer {user_token}"})
+    assert response.status_code == status.HTTP_200_OK
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_populate_user")
+@pytest.mark.parametrize(
+    "create_token_function",
+    [
+        create_access_token,
+        create_password_reset_token,
+        create_email_verification_token,
+    ],
+)
+async def test_refresh_raises_401_when_token_is_not_refresh(
+    provider: AuthProvider[DummyUser],
+    auth_config: AuthConfig,
+    user: DummyUser,
+    create_token_function: Callable[..., str],
+) -> None:
+    token = create_token_function(sub=str(user.id_), auth_config=auth_config)
+    with pytest.raises(HTTPException) as excinfo:
+        await provider.refresh(token)
+    assert excinfo.value.status_code == status.HTTP_401_UNAUTHORIZED
+    assert excinfo.value.detail.startswith("Invalid token: Expected refresh got")
+
+
+@pytest.mark.regression
+def test_protected_route_returns_401_when_token_type_is_missing(
+    client: TestClient, token_without_type: str
+) -> None:
+    response = client.get(
+        "/user", headers={"Authorization": f"Bearer {token_without_type}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token: Malformed token payload"

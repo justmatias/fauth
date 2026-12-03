@@ -14,12 +14,12 @@ from fauth.utils import logger
 
 class AuthMiddleware(BaseHTTPMiddleware):
     """
-    ASGI middleware that extracts and validates the Bearer token from the
-    Authorization header, then stores the loaded user in ``request.state.user``
+    ASGI middleware that extracts and validates the access token from the
+    configured transport, then stores the loaded user in ``request.state.user``
     and the decoded payload in ``request.state.token_payload``.
 
-    When ``auto_error=True`` (default), any missing, expired, or invalid token
-    produces a 401 JSON response before the route handler is reached.  Set
+    When ``auto_error=True`` (default), any missing, expired, invalid, or
+    non-access token produces a 401 JSON response before the route handler is reached.  Set
     ``auto_error=False`` to let unauthenticated requests pass through so that
     route-level dependencies can decide how to handle them.
 
@@ -65,6 +65,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 token,
                 token_payload_schema=self.token_payload_schema,
                 auth_config=self.config,
+                expected_type="access",
             )
         except TokenExpiredError:
             if self.auto_error:

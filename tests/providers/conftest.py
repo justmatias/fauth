@@ -1,5 +1,6 @@
 import datetime
 import enum
+from collections.abc import Callable
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
@@ -117,7 +118,7 @@ def fastapi_app(provider: AuthProvider[DummyUser]) -> FastAPI:
     @app.get("/active-user")
     def get_active_user(
         user: Annotated[DummyUser, Depends(provider.require_active_user)],
-    ) -> dict[str, Any]:  # pragma: no cover
+    ) -> dict[str, Any]:
         return {"id": str(user.id_)}
 
     @app.get("/token-payload")
@@ -256,3 +257,12 @@ def user_with_singular_role_token(
 @pytest.fixture
 def password() -> str:
     return "secret_password"
+
+
+@pytest.fixture
+def non_access_token(
+    create_non_access_token: Callable[..., str],
+    auth_config: AuthConfig,
+    user: DummyUser,
+) -> str:
+    return create_non_access_token(sub=str(user.id_), auth_config=auth_config)

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -83,3 +84,12 @@ def inactive_user_access_token(
     auth_config: AuthConfig, inactive_user: DummyUser
 ) -> str:
     return create_access_token(sub=str(inactive_user.id_), auth_config=auth_config)
+
+
+@pytest.fixture
+def non_access_token(
+    create_non_access_token: Callable[..., str],
+    auth_config: AuthConfig,
+    user: DummyUser,
+) -> str:
+    return create_non_access_token(sub=str(user.id_), auth_config=auth_config)

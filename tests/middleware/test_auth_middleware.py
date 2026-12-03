@@ -103,3 +103,61 @@ def test_require_user_reads_from_state_when_middleware_set(
     response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == 200
     assert response.json()["id"] == str(user.id_)
+
+
+@pytest.mark.regression
+@pytest.mark.usefixtures("_populate_user")
+def test_middleware_returns_401_when_token_is_not_access(
+    client: TestClient, non_access_token: str
+) -> None:
+    response = client.get(
+        "/protected", headers={"Authorization": f"Bearer {non_access_token}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"].startswith("Invalid token: Expected access got")
+
+
+@pytest.mark.regression
+@pytest.mark.usefixtures("_populate_user")
+def test_auto_error_off_leaves_user_unset_when_token_is_not_access(
+    app_auto_error_off: FastAPI, non_access_token: str
+) -> None:
+    client = TestClient(app_auto_error_off)
+    response = client.get(
+        "/maybe-protected", headers={"Authorization": f"Bearer {non_access_token}"}
+    )
+    assert response.status_code == 200
+    assert response.json()["authenticated"] is False
+
+
+@pytest.mark.regression
+@pytest.mark.usefixtures("_populate_user")
+def test_auto_error_off_protected_route_returns_401_when_token_is_not_access(
+    app_auto_error_off: FastAPI, non_access_token: str
+) -> None:
+    client = TestClient(app_auto_error_off)
+    response = client.get(
+        "/me", headers={"Authorization": f"Bearer {non_access_token}"}
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.usefixtures("_populate_user")
+def test_auto_error_off_protected_route_returns_200_when_token_is_access(
+    app_auto_error_off: FastAPI, user: DummyUser, user_token: str
+) -> None:
+    client = TestClient(app_auto_error_off)
+    response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
+    assert response.status_code == 200
+    assert response.json()["id"] == str(user.id_)
+
+
+@pytest.mark.regression
+def test_protected_route_returns_401_when_token_type_is_missing(
+    client: TestClient, token_without_type: str
+) -> None:
+    response = client.get(
+        "/protected", headers={"Authorization": f"Bearer {token_without_type}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token: Malformed token payload"

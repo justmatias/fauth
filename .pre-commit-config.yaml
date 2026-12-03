@@ -40,7 +40,7 @@ repos:
         args: ['-r', '-lll']
 
   - repo: https://github.com/pylint-dev/pylint
-    rev: v4.1.4
+    rev: v4.2.0b0
     hooks:
       - id: pylint
         types: [python]

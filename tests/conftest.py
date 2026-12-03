@@ -1,8 +1,15 @@
+from collections.abc import Callable
 from typing import Generic, TypeVar
 
+import jwt as pyjwt
 import pytest
 
 from fauth.core import AuthConfig, TokenPayload
+from fauth.crypto import (
+    create_email_verification_token,
+    create_password_reset_token,
+    create_refresh_token,
+)
 
 T = TypeVar("T")
 
@@ -37,3 +44,22 @@ def auth_config() -> AuthConfig:
         access_token_expire_minutes=5,
         refresh_token_expire_minutes=10,
     )
+
+
+@pytest.fixture(
+    params=[
+        create_refresh_token,
+        create_password_reset_token,
+        create_email_verification_token,
+    ],
+    ids=["refresh", "password_reset", "email_verification"],
+)
+def create_non_access_token(request: pytest.FixtureRequest) -> Callable[..., str]:
+    create_token_function: Callable[..., str] = request.param
+    return create_token_function
+
+
+@pytest.fixture
+def token_without_type(auth_config: AuthConfig) -> str:
+    claims = {"sub": "any-user", "exp": 4102444800, "iat": 0, "jti": "token-id"}
+    return pyjwt.encode(claims, auth_config.secret_key, algorithm=auth_config.algorithm)

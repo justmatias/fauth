@@ -30,3 +30,15 @@ def test_secure_router_denies_inactive_user(
     )
     assert response.status_code == 400
     assert response.json()["detail"] == "Inactive user"
+
+
+@pytest.mark.regression
+@pytest.mark.usefixtures("_populate_dummy_user")
+def test_secure_router_returns_401_when_token_is_not_access(
+    client: TestClient, non_access_token: str
+) -> None:
+    response = client.get(
+        "/secure", headers={"Authorization": f"Bearer {non_access_token}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"].startswith("Invalid token: Expected access got")
