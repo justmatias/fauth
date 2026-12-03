@@ -4,7 +4,7 @@ from fastapi.security import OAuth2PasswordBearer
 from fauth.providers import AuthProvider
 
 
-def test_openapi_security_schemes(app: FastAPI) -> None:
+def test_openapi_lists_security_scheme_when_router_is_secure(app: FastAPI) -> None:
     openapi_schema = app.openapi()
     assert "components" in openapi_schema
     assert "securitySchemes" in openapi_schema["components"]
@@ -18,6 +18,8 @@ def test_openapi_security_schemes(app: FastAPI) -> None:
     ]
 
 
-def test_auth_provider_get_security_scheme(provider: AuthProvider) -> None:
+def test_get_security_scheme_returns_oauth2_bearer_when_transport_is_default(
+    provider: AuthProvider,
+) -> None:
     scheme = provider.get_security_scheme()
     assert isinstance(scheme, OAuth2PasswordBearer)

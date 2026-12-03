@@ -2,14 +2,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-def test_secure_router_denies_unauthenticated(client: TestClient) -> None:
+def test_secure_router_returns_401_when_token_is_missing(client: TestClient) -> None:
     response = client.get("/secure")
     assert response.status_code == 401
     assert response.json()["detail"] == "Not authenticated"
 
 
 @pytest.mark.usefixtures("_populate_dummy_user")
-def test_secure_router_allows_authenticated(
+def test_secure_router_returns_200_when_user_is_active(
     client: TestClient,
     user_access_token: str,
 ) -> None:
@@ -21,7 +21,7 @@ def test_secure_router_allows_authenticated(
 
 
 @pytest.mark.usefixtures("_populate_inactive_dummy_user")
-def test_secure_router_denies_inactive_user(
+def test_secure_router_returns_400_when_user_is_inactive(
     client: TestClient,
     inactive_user_access_token: str,
 ) -> None:

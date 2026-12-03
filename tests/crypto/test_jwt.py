@@ -5,25 +5,10 @@ import pytest
 import time_machine
 
 from fauth.core import AuthConfig, InvalidTokenError, TokenExpiredError
-from fauth.crypto import (
-    create_access_token,
-    create_email_verification_token,
-    create_password_reset_token,
-    create_refresh_token,
-    decode_token,
-)
+from fauth.crypto import decode_token
 
 
-@pytest.mark.parametrize(
-    "create_token_function, expected_type",
-    [
-        (create_access_token, "access"),
-        (create_refresh_token, "refresh"),
-        (create_password_reset_token, "password_reset"),
-        (create_email_verification_token, "email_verification"),
-    ],
-)
-def test_create_token_returns_valid_jwt(
+def test_create_token_returns_valid_jwt_when_only_sub_is_given(
     create_token_function: Callable[..., str], expected_type: str, config: AuthConfig
 ) -> None:
     token = create_token_function(sub="user-1", auth_config=config)
@@ -34,16 +19,7 @@ def test_create_token_returns_valid_jwt(
     assert isinstance(payload.scopes, list)
 
 
-@pytest.mark.parametrize(
-    "create_token_function",
-    [
-        create_access_token,
-        create_refresh_token,
-        create_password_reset_token,
-        create_email_verification_token,
-    ],
-)
-def test_create_token_includes_scopes(
+def test_create_token_includes_scopes_when_scopes_are_given(
     create_token_function: Callable[..., str], config: AuthConfig
 ) -> None:
     token = create_token_function(
@@ -54,16 +30,7 @@ def test_create_token_includes_scopes(
     assert payload.scopes == ["read", "write"]
 
 
-@pytest.mark.parametrize(
-    "create_token_function",
-    [
-        create_access_token,
-        create_refresh_token,
-        create_password_reset_token,
-        create_email_verification_token,
-    ],
-)
-def test_create_token_includes_extra_claims(
+def test_create_token_includes_extra_claims_when_extra_is_given(
     create_token_function: Callable[..., str], config: AuthConfig
 ) -> None:
     token = create_token_function(
@@ -74,16 +41,7 @@ def test_create_token_includes_extra_claims(
     assert payload.tenant_id == "acme"  # type: ignore[attr-defined]
 
 
-@pytest.mark.parametrize(
-    "create_token_function",
-    [
-        create_access_token,
-        create_refresh_token,
-        create_password_reset_token,
-        create_email_verification_token,
-    ],
-)
-def test_decode_token_raises_on_expired(
+def test_decode_token_raises_token_expired_when_token_is_expired(
     create_token_function: Callable[..., str], config: AuthConfig
 ) -> None:
     token = create_token_function(sub="user-1", auth_config=config)
@@ -97,21 +55,14 @@ def test_decode_token_raises_on_expired(
         decode_token(token, auth_config=config)
 
 
-def test_decode_token_raises_on_invalid(config: AuthConfig) -> None:
+def test_decode_token_raises_invalid_token_when_token_is_not_a_jwt(
+    config: AuthConfig,
+) -> None:
     with pytest.raises(InvalidTokenError):
         decode_token("not.a.valid.jwt", auth_config=config)
 
 
-@pytest.mark.parametrize(
-    "create_token_function",
-    [
-        create_access_token,
-        create_refresh_token,
-        create_password_reset_token,
-        create_email_verification_token,
-    ],
-)
-def test_decode_token_raises_on_wrong_secret(
+def test_decode_token_raises_invalid_token_when_secret_is_wrong(
     create_token_function: Callable[..., str], config: AuthConfig
 ) -> None:
     token = create_token_function(sub="user-1", auth_config=config)
@@ -122,16 +73,7 @@ def test_decode_token_raises_on_wrong_secret(
         decode_token(token, auth_config=wrong_config)
 
 
-@pytest.mark.parametrize(
-    "create_token_function, expected_type",
-    [
-        (create_access_token, "access"),
-        (create_refresh_token, "refresh"),
-        (create_password_reset_token, "password_reset"),
-        (create_email_verification_token, "email_verification"),
-    ],
-)
-def test_decode_token_with_valid_expected_type(
+def test_decode_token_returns_payload_when_expected_type_matches(
     create_token_function: Callable[..., str], expected_type: str, config: AuthConfig
 ) -> None:
     token = create_token_function(sub="user-1", auth_config=config)
@@ -140,16 +82,7 @@ def test_decode_token_with_valid_expected_type(
     assert payload.token_type == expected_type
 
 
-@pytest.mark.parametrize(
-    "create_token_function, expected_type, invalid_type",
-    [
-        (create_access_token, "access", "refresh"),
-        (create_refresh_token, "refresh", "access"),
-        (create_password_reset_token, "password_reset", "access"),
-        (create_email_verification_token, "email_verification", "access"),
-    ],
-)
-def test_decode_token_with_invalid_expected_type_raises(
+def test_decode_token_raises_invalid_token_when_expected_type_differs(
     create_token_function: Callable[..., str],
     expected_type: str,
     invalid_type: str,

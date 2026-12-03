@@ -1,17 +1,10 @@
-from collections.abc import Callable
-
 import pytest
 from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
 from fauth.core import AuthConfig
-from fauth.crypto import (
-    create_access_token,
-    create_email_verification_token,
-    create_password_reset_token,
-    hash_password,
-)
+from fauth.crypto import hash_password
 from fauth.providers import AuthProvider, FieldNames
 from tests.conftest import FakeIdentityLoader
 
@@ -24,38 +17,44 @@ from .conftest import (
 )
 
 
-def test_require_user_expired_token(client: TestClient, expired_token: str) -> None:
+def test_require_user_returns_401_when_token_is_expired(
+    client: TestClient, expired_token: str
+) -> None:
     response = client.get("/user", headers={"Authorization": f"Bearer {expired_token}"})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"] == "Token expired"
 
 
-def test_require_user_invalid_token(client: TestClient) -> None:
+def test_require_user_returns_401_when_token_is_invalid(client: TestClient) -> None:
     response = client.get("/user", headers={"Authorization": "Bearer not.a.real.jwt"})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"] == "Invalid token: Failure when decoding token"
 
 
 @pytest.mark.usefixtures("_populate_user")
-def test_require_user_valid(client: TestClient, user_token: str) -> None:
+def test_require_user_returns_200_when_token_is_valid(
+    client: TestClient, user_token: str
+) -> None:
     response = client.get("/user", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == status.HTTP_200_OK
 
 
-def test_require_user_unknown_user(client: TestClient, user_token: str) -> None:
+def test_require_user_returns_401_when_user_is_unknown(
+    client: TestClient, user_token: str
+) -> None:
     response = client.get("/user", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"] == "User does not exist"
 
 
-def test_require_user_no_token(client: TestClient) -> None:
+def test_require_user_returns_401_when_token_is_missing(client: TestClient) -> None:
     response = client.get("/user")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"] == "Not authenticated"
 
 
 @pytest.mark.usefixtures("_populate_inactive_user")
-def test_require_active_user_denied(
+def test_require_active_user_returns_400_when_user_is_inactive(
     client: TestClient, inactive_user_token: str
 ) -> None:
     response = client.get(
@@ -67,14 +66,16 @@ def test_require_active_user_denied(
 
 
 @pytest.mark.usefixtures("_populate_user")
-def test_require_roles_granted(client: TestClient, user_token: str) -> None:
+def test_require_roles_returns_200_when_user_has_role(
+    client: TestClient, user_token: str
+) -> None:
     response = client.get("/admin", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == status.HTTP_200_OK
 
 
 @pytest.mark.usefixtures("_populate_user_with_singular_role")
 @pytest.mark.regression
-def test_require_roles_with_singular_role_fallback(
+def test_require_roles_returns_200_when_user_has_single_role(
     client: TestClient, user_with_singular_role_token: str
 ) -> None:
     response = client.get(
@@ -85,7 +86,7 @@ def test_require_roles_with_singular_role_fallback(
 
 @pytest.mark.asyncio
 @pytest.mark.regression
-async def test_require_roles_with_custom_roles_field_name(
+async def test_require_roles_returns_user_when_custom_roles_field_holds_string(
     auth_config: AuthConfig,
     string_role_user: StringRoleUser,
 ) -> None:
@@ -100,7 +101,7 @@ async def test_require_roles_with_custom_roles_field_name(
 
 @pytest.mark.asyncio
 @pytest.mark.regression
-async def test_require_roles_with_custom_roles_field_name_enum(
+async def test_require_roles_returns_user_when_custom_roles_field_holds_enum(
     auth_config: AuthConfig,
     enum_role_user: EnumRoleUser,
 ) -> None:
@@ -114,7 +115,9 @@ async def test_require_roles_with_custom_roles_field_name_enum(
 
 
 @pytest.mark.usefixtures("_populate_no_roles_user")
-def test_require_roles_denied(client: TestClient, no_roles_user_token: str) -> None:
+def test_require_roles_returns_403_when_role_is_missing(
+    client: TestClient, no_roles_user_token: str
+) -> None:
     response = client.get(
         "/admin", headers={"Authorization": f"Bearer {no_roles_user_token}"}
     )
@@ -123,13 +126,15 @@ def test_require_roles_denied(client: TestClient, no_roles_user_token: str) -> N
 
 
 @pytest.mark.usefixtures("_populate_user")
-def test_require_permissions_granted(client: TestClient, user_token: str) -> None:
+def test_require_permissions_returns_200_when_user_has_permission(
+    client: TestClient, user_token: str
+) -> None:
     response = client.get("/writer", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == status.HTTP_200_OK
 
 
 @pytest.mark.usefixtures("_populate_no_perms_user")
-def test_require_permissions_denied(
+def test_require_permissions_returns_403_when_permission_is_missing(
     client: TestClient, no_perms_user_token: str
 ) -> None:
     response = client.get(
@@ -140,7 +145,9 @@ def test_require_permissions_denied(
 
 
 @pytest.mark.asyncio
-async def test_login_returns_token_response(provider: AuthProvider) -> None:
+async def test_login_returns_token_response_when_sub_is_given(
+    provider: AuthProvider,
+) -> None:
     result = await provider.login(sub="user-1")
 
     assert result.access_token
@@ -150,7 +157,7 @@ async def test_login_returns_token_response(provider: AuthProvider) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_populate_identity_user")
-async def test_authenticate_success(
+async def test_authenticate_returns_user_when_password_matches(
     provider: AuthProvider[DummyUser],
     user: DummyUser,
     password: str,
@@ -163,7 +170,9 @@ async def test_authenticate_success(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_populate_identity_user")
-async def test_authenticate_invalid_password(provider: AuthProvider[DummyUser]) -> None:
+async def test_authenticate_raises_401_when_password_is_wrong(
+    provider: AuthProvider[DummyUser],
+) -> None:
     with pytest.raises(HTTPException) as excinfo:
         await provider.authenticate("alice", "wrong_password")
 
@@ -172,7 +181,9 @@ async def test_authenticate_invalid_password(provider: AuthProvider[DummyUser]) 
 
 
 @pytest.mark.asyncio
-async def test_authenticate_unknown_user(provider: AuthProvider[DummyUser]) -> None:
+async def test_authenticate_raises_401_when_user_is_unknown(
+    provider: AuthProvider[DummyUser],
+) -> None:
     with pytest.raises(HTTPException) as excinfo:
         await provider.authenticate("unknown", "password")
 
@@ -182,7 +193,7 @@ async def test_authenticate_unknown_user(provider: AuthProvider[DummyUser]) -> N
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_populate_identity_inactive_user")
-async def test_authenticate_inactive_user(
+async def test_authenticate_raises_401_when_user_is_inactive(
     provider: AuthProvider[DummyUser],
     password: str,
 ) -> None:
@@ -194,7 +205,9 @@ async def test_authenticate_inactive_user(
 
 
 @pytest.mark.asyncio
-async def test_authenticate_custom_password_field(auth_config: AuthConfig) -> None:
+async def test_authenticate_returns_user_when_password_field_is_custom(
+    auth_config: AuthConfig,
+) -> None:
     class CustomUser(BaseModel):
         id: str
         pw: str = Field(default=hash_password("secret_password"))
@@ -216,7 +229,7 @@ async def test_authenticate_custom_password_field(auth_config: AuthConfig) -> No
 
 
 @pytest.mark.asyncio
-async def test_authenticate_no_loader_raises_error(
+async def test_authenticate_raises_runtime_error_when_identity_loader_is_missing(
     auth_config: AuthConfig, user_loader: FakeUserLoader[DummyUser]
 ) -> None:
     provider = AuthProvider(config=auth_config, user_loader=user_loader)
@@ -226,7 +239,7 @@ async def test_authenticate_no_loader_raises_error(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_populate_user")
-async def test_refresh_success(
+async def test_refresh_returns_tokens_when_refresh_token_is_valid(
     provider: AuthProvider[DummyUser], refresh_token: str
 ) -> None:
     result = await provider.refresh(refresh_token)
@@ -236,7 +249,7 @@ async def test_refresh_success(
 
 
 @pytest.mark.asyncio
-async def test_refresh_invalid_token_type(
+async def test_refresh_raises_401_when_token_is_access(
     provider: AuthProvider[DummyUser], user_token: str
 ) -> None:
     # user_token is an access token, not a refresh token
@@ -247,7 +260,7 @@ async def test_refresh_invalid_token_type(
 
 
 @pytest.mark.asyncio
-async def test_refresh_unknown_user(
+async def test_refresh_raises_401_when_user_is_unknown(
     provider: AuthProvider[DummyUser], refresh_token: str
 ) -> None:
     with pytest.raises(HTTPException) as excinfo:
@@ -258,7 +271,7 @@ async def test_refresh_unknown_user(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_populate_inactive_user")
-async def test_refresh_inactive_user(
+async def test_refresh_raises_401_when_user_is_inactive(
     provider: AuthProvider[DummyUser], inactive_user_refresh_token: str
 ) -> None:
     with pytest.raises(HTTPException) as excinfo:
@@ -268,7 +281,7 @@ async def test_refresh_inactive_user(
 
 
 @pytest.mark.asyncio
-async def test_refresh_expired_token(
+async def test_refresh_raises_401_when_token_is_expired(
     provider: AuthProvider[DummyUser], expired_refresh_token: str
 ) -> None:
     with pytest.raises(HTTPException) as excinfo:
@@ -278,14 +291,18 @@ async def test_refresh_expired_token(
 
 
 @pytest.mark.asyncio
-async def test_refresh_invalid_token(provider: AuthProvider[DummyUser]) -> None:
+async def test_refresh_raises_401_when_token_is_invalid(
+    provider: AuthProvider[DummyUser],
+) -> None:
     with pytest.raises(HTTPException) as excinfo:
         await provider.refresh("invalid.token.str")
     assert excinfo.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert excinfo.value.detail == "Invalid token: Failure when decoding token"
 
 
-def test_get_token_payload_success(client: TestClient, user_token: str) -> None:
+def test_get_token_payload_returns_payload_when_token_is_valid(
+    client: TestClient, user_token: str
+) -> None:
     response = client.get(
         "/token-payload", headers={"Authorization": f"Bearer {user_token}"}
     )
@@ -293,7 +310,9 @@ def test_get_token_payload_success(client: TestClient, user_token: str) -> None:
     assert "sub" in response.json()
 
 
-def test_get_token_payload_no_token(client: TestClient) -> None:
+def test_get_token_payload_returns_401_when_token_is_missing(
+    client: TestClient,
+) -> None:
     response = client.get("/token-payload")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"] == "Not authenticated"
@@ -301,47 +320,34 @@ def test_get_token_payload_no_token(client: TestClient) -> None:
 
 @pytest.mark.regression
 @pytest.mark.usefixtures("_populate_user")
-@pytest.mark.parametrize(
-    "path", ["/user", "/active-user", "/admin", "/writer", "/token-payload"]
-)
 def test_protected_route_returns_401_when_token_is_not_access(
-    client: TestClient, path: str, non_access_token: str
+    client: TestClient, protected_path: str, non_access_token: str
 ) -> None:
-    response = client.get(path, headers={"Authorization": f"Bearer {non_access_token}"})
+    response = client.get(
+        protected_path, headers={"Authorization": f"Bearer {non_access_token}"}
+    )
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["detail"].startswith("Invalid token: Expected access got")
 
 
 @pytest.mark.usefixtures("_populate_user")
-@pytest.mark.parametrize(
-    "path", ["/user", "/active-user", "/admin", "/writer", "/token-payload"]
-)
 def test_protected_route_returns_200_when_token_is_access(
-    client: TestClient, path: str, user_token: str
+    client: TestClient, protected_path: str, user_token: str
 ) -> None:
-    response = client.get(path, headers={"Authorization": f"Bearer {user_token}"})
+    response = client.get(
+        protected_path, headers={"Authorization": f"Bearer {user_token}"}
+    )
     assert response.status_code == status.HTTP_200_OK
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_populate_user")
-@pytest.mark.parametrize(
-    "create_token_function",
-    [
-        create_access_token,
-        create_password_reset_token,
-        create_email_verification_token,
-    ],
-)
 async def test_refresh_raises_401_when_token_is_not_refresh(
     provider: AuthProvider[DummyUser],
-    auth_config: AuthConfig,
-    user: DummyUser,
-    create_token_function: Callable[..., str],
+    non_refresh_token: str,
 ) -> None:
-    token = create_token_function(sub=str(user.id_), auth_config=auth_config)
     with pytest.raises(HTTPException) as excinfo:
-        await provider.refresh(token)
+        await provider.refresh(non_refresh_token)
     assert excinfo.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert excinfo.value.detail.startswith("Invalid token: Expected refresh got")
 

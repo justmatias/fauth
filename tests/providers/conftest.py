@@ -11,7 +11,13 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
 from fauth.core import AuthConfig, TokenPayload
-from fauth.crypto import create_access_token, create_refresh_token, hash_password
+from fauth.crypto import (
+    create_access_token,
+    create_email_verification_token,
+    create_password_reset_token,
+    create_refresh_token,
+    hash_password,
+)
 from fauth.providers import AuthProvider
 from tests.conftest import FakeIdentityLoader, FakeUserLoader
 
@@ -266,3 +272,26 @@ def non_access_token(
     user: DummyUser,
 ) -> str:
     return create_non_access_token(sub=str(user.id_), auth_config=auth_config)
+
+
+@pytest.fixture(
+    params=["/user", "/active-user", "/admin", "/writer", "/token-payload"],
+)
+def protected_path(request: pytest.FixtureRequest) -> str:
+    path: str = request.param
+    return path
+
+
+@pytest.fixture(
+    params=[
+        create_access_token,
+        create_password_reset_token,
+        create_email_verification_token,
+    ],
+    ids=["access", "password_reset", "email_verification"],
+)
+def non_refresh_token(
+    request: pytest.FixtureRequest, auth_config: AuthConfig, user: DummyUser
+) -> str:
+    create_token_function: Callable[..., str] = request.param
+    return create_token_function(sub=str(user.id_), auth_config=auth_config)
