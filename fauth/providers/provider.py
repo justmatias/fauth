@@ -56,7 +56,7 @@ class AuthProvider(Generic[T]):
         """Utility to get the currently authenticated user.
 
         If AuthMiddleware is registered, reads directly from request.state (fast path).
-        Otherwise extracts and validates the Bearer token from the Authorization header.
+        Otherwise extracts and validates the access token from the transport.
         """
         user: T | None = getattr(request.state, "user", None)
         if user:
@@ -70,7 +70,7 @@ class AuthProvider(Generic[T]):
                 detail="Not authenticated",
             )
 
-        payload = await self.verify_token(token)
+        payload = await self.verify_token(token, expected_type="access")
 
         await logger.debug(
             "Token decoded", sub=payload.sub, token_type=payload.token_type
