@@ -161,3 +161,11 @@ def test_decode_token_with_invalid_expected_type_raises(
         InvalidTokenError, match=f"Expected {invalid_type} got {expected_type}"
     ):
         decode_token(token, auth_config=config, expected_type=invalid_type)
+
+
+@pytest.mark.regression
+def test_decode_token_raises_invalid_token_when_claims_are_malformed(
+    config: AuthConfig, malformed_token: str
+) -> None:
+    with pytest.raises(InvalidTokenError, match="Malformed token payload"):
+        decode_token(malformed_token, auth_config=config)

@@ -150,3 +150,14 @@ def test_auto_error_off_protected_route_returns_200_when_token_is_access(
     response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == 200
     assert response.json()["id"] == str(user.id_)
+
+
+@pytest.mark.regression
+def test_protected_route_returns_401_when_token_type_is_missing(
+    client: TestClient, token_without_type: str
+) -> None:
+    response = client.get(
+        "/protected", headers={"Authorization": f"Bearer {token_without_type}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token: Malformed token payload"

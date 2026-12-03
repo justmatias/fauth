@@ -344,3 +344,14 @@ async def test_refresh_raises_401_when_token_is_not_refresh(
         await provider.refresh(token)
     assert excinfo.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert excinfo.value.detail.startswith("Invalid token: Expected refresh got")
+
+
+@pytest.mark.regression
+def test_protected_route_returns_401_when_token_type_is_missing(
+    client: TestClient, token_without_type: str
+) -> None:
+    response = client.get(
+        "/user", headers={"Authorization": f"Bearer {token_without_type}"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid token: Malformed token payload"

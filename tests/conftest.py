@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Generic, TypeVar
 
+import jwt as pyjwt
 import pytest
 
 from fauth.core import AuthConfig, TokenPayload
@@ -56,3 +57,9 @@ def auth_config() -> AuthConfig:
 def create_non_access_token(request: pytest.FixtureRequest) -> Callable[..., str]:
     create_token_function: Callable[..., str] = request.param
     return create_token_function
+
+
+@pytest.fixture
+def token_without_type(auth_config: AuthConfig) -> str:
+    claims = {"sub": "any-user", "exp": 4102444800, "iat": 0, "jti": "token-id"}
+    return pyjwt.encode(claims, auth_config.secret_key, algorithm=auth_config.algorithm)
