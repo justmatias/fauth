@@ -37,6 +37,8 @@ print(payload.token_type)  # "access"
 print(payload.scopes)  # ["read", "write"]
 ```
 
+Always pass `expected_type` when a token grants access to something. Without it, `decode_token` accepts any token type.
+
 ## Password Hashing
 
 Uses Argon2 via [`pwdlib`](https://github.com/frankie567/pwdlib):

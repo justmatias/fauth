@@ -70,7 +70,7 @@ AuthProvider(
 
 | Method                              | Returns         | Description                                                              |
 | ----------------------------------- | --------------- | ------------------------------------------------------------------------ |
-| `require_user`                      | `T`             | FastAPI dependency — extracts and validates the token, loads the user    |
+| `require_user`                      | `T`             | FastAPI dependency — extracts and validates the access token, loads the user |
 | `require_active_user`               | `T`             | Like `require_user`, but also checks `user.is_active`                    |
 | `require_roles(roles)`              | `Callable`      | Returns a dependency that demands the user has all specified roles       |
 | `require_permissions(perms)`        | `Callable`      | Returns a dependency that demands the user has all specified permissions |

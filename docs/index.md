@@ -126,7 +126,7 @@ async def admin_panel(user: User = Depends(auth.require_roles(["admin"]))):
 ```
 
 - `/login` — verifies credentials via `authenticate()`, then issues access + refresh tokens via `login()`.
-- `/me` — protected: requests without a valid `Bearer` token receive `401 Unauthorized`.
+- `/me` — protected: requests without a valid `Bearer` access token receive `401 Unauthorized`.
 - `/admin` — protected and role-gated: users without the `admin` role receive `403 Forbidden`.
 
 ---

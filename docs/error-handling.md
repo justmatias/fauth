@@ -6,7 +6,9 @@ FAuth raises `HTTPException` with standard HTTP status codes:
 | ----------------------- | ----------- | -------------------------------------------------------------- |
 | Missing token           | `401`       | `"Not authenticated"`                                          |
 | Expired token           | `401`       | `"Token expired"`                                              |
-| Invalid/malformed token | `401`       | `"Invalid token"`                                              |
+| Invalid token           | `401`       | `"Invalid token: Failure when decoding token"`                 |
+| Malformed token claims  | `401`       | `"Invalid token: Malformed token payload"`                     |
+| Wrong token type        | `401`       | `"Invalid token: Expected {expected} got {actual}"`            |
 | User not found          | `401`       | `"User does not exist"`                                        |
 | Invalid credentials     | `401`       | `"Invalid credentials"` (from `authenticate()`)               |
 | Inactive user (token)   | `400`       | `"Inactive user"` (from `require_active_user`)                |
@@ -21,3 +23,5 @@ from fauth import FAuthError, InvalidTokenError, TokenExpiredError
 ```
 
 These are raised by the crypto layer (`decode_token`) and can be caught independently of HTTP responses.
+
+Protected routes (`require_user`, everything built on it, and `AuthMiddleware`) accept only access tokens. Refresh, password reset and email verification tokens are rejected with `401`.
