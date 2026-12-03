@@ -1,0 +1,11 @@
+# rulepack's config (written by `rulepack init`). Every `rulepack` command reads
+# this file; run `rulepack config` to see the resolved values.
+# Select packs as "<source>/<pack>"; `rulepack packs list` shows them.
+packs = ["mstack/python-core", "mstack/testing"]
+
+[sources.mstack]
+git = "https://github.com/justmatias/mstack"
+ref = "v8.5.0"
+
+[scan]
+exclude = []
