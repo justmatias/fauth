@@ -86,7 +86,7 @@ def test_require_roles_returns_200_when_user_has_single_role(
 
 @pytest.mark.asyncio
 @pytest.mark.regression
-async def test_require_roles_returns_user_when_roles_field_is_custom_string(
+async def test_require_roles_returns_user_when_custom_roles_field_holds_string(
     auth_config: AuthConfig,
     string_role_user: StringRoleUser,
 ) -> None:
@@ -101,7 +101,7 @@ async def test_require_roles_returns_user_when_roles_field_is_custom_string(
 
 @pytest.mark.asyncio
 @pytest.mark.regression
-async def test_require_roles_returns_user_when_roles_field_is_custom_enum(
+async def test_require_roles_returns_user_when_custom_roles_field_holds_enum(
     auth_config: AuthConfig,
     enum_role_user: EnumRoleUser,
 ) -> None:
