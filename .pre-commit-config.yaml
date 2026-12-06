@@ -70,7 +70,7 @@ repos:
       - id: hadolint
         args: ['--ignore', 'DL3008,DL3015,DL3002']
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.20.0
+    rev: v0.24.0
     hooks:
       - id: rulepack-lint
       - id: rulepack-rules
