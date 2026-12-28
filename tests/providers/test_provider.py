@@ -375,7 +375,6 @@ def test_protected_route_returns_401_when_token_type_is_missing(
     )
 
 
-
 @pytest.mark.asyncio
 @pytest.mark.regression
 async def test_require_permissions_raises_403_when_string_only_contains_permission(
