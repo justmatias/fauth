@@ -27,13 +27,6 @@ from .protocols import IdentityLoader, UserLoader
 T = TypeVar("T")
 
 
-def _as_list(value: Any) -> list[Any]:
-    # A lone string must not be searched by substring or split into characters.
-    if isinstance(value, (str, enum.Enum)):
-        return [value]
-    return list(value)
-
-
 class AuthProvider(Generic[T]):
     """
     Main authentication API. Creates tokens, checks user roles,
@@ -114,7 +107,12 @@ class AuthProvider(Generic[T]):
         async def role_checker(
             user: Annotated[T, Depends(self.require_active_user)],
         ) -> T:
-            roles = _as_list(getattr(user, self.field_names.roles, []))
+            raw = getattr(user, self.field_names.roles, [])
+            if isinstance(raw, (str, enum.Enum)):
+                roles = [raw]
+            else:
+                roles = list(raw)
+
             required_roles_set = set(required_roles)
             for role in required_roles_set:
                 if role not in roles:
@@ -134,7 +132,10 @@ class AuthProvider(Generic[T]):
         async def permission_checker(
             user: Annotated[T, Depends(self.require_active_user)],
         ) -> T:
-            user_permissions = _as_list(getattr(user, self.field_names.permissions, []))
+            user_permissions = getattr(user, self.field_names.permissions, [])
+            # A lone string would otherwise be searched by substring.
+            if isinstance(user_permissions, (str, enum.Enum)):
+                user_permissions = [user_permissions]
             required_permissions = set(permissions)
             for permission in required_permissions:
                 if permission not in user_permissions:
