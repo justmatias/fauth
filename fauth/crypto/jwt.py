@@ -7,6 +7,9 @@ from pydantic import ValidationError
 
 from fauth.core import AuthConfig, InvalidTokenError, TokenExpiredError, TokenPayload
 
+# Claims FAuth sets itself. ``extra`` may not override them.
+RESERVED_CLAIMS = frozenset({"sub", "exp", "iat", "jti", "token_type", "scopes"})
+
 
 def create_token(  # pylint: disable=too-many-arguments, too-many-positional-arguments
     sub: str,
@@ -16,6 +19,11 @@ def create_token(  # pylint: disable=too-many-arguments, too-many-positional-arg
     scopes: list[str] | None = None,
     extra: dict[str, Any] | None = None,
 ) -> str:
+    if reserved := RESERVED_CLAIMS.intersection(extra or {}):
+        raise ValueError(
+            f"extra cannot set reserved claims: {', '.join(sorted(reserved))}"
+        )
+
     now = datetime.datetime.now(datetime.UTC)
     exp = now + datetime.timedelta(minutes=expire_minutes)
 

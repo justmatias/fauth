@@ -78,6 +78,8 @@ AuthProvider(
 | `login(sub, scopes?, extra?)`       | `TokenResponse` | Issues access + refresh tokens for a given subject                       |
 | `get_security_scheme()`             | `SecurityBase`  | Returns the OpenAPI security scheme for docs                             |
 
+`extra` cannot set `sub`, `exp`, `iat`, `jti`, `token_type` or `scopes`; doing so raises `ValueError`.
+
 ## `UserLoader` Protocol
 
 Your application implements this to tell FAuth how to fetch a user from a decoded JWT:
