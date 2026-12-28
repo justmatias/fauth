@@ -15,9 +15,9 @@ from fauth.core import (
 from fauth.crypto import (
     create_access_token,
     create_refresh_token,
-    decode_token,
     verify_password,
 )
+from fauth.crypto.jwt import RESERVED_CLAIMS, decode_claims
 from fauth.transports import BearerTransport, Transport
 from fauth.utils import logger
 
@@ -223,8 +223,14 @@ class AuthProvider(Generic[T]):
         self, token: str, expected_type: str | None = None
     ) -> TokenPayload:
         """Validates a JWT and handles converting potential exceptions into HTTPExceptions."""
+        payload, _ = await self._verify_claims(token, expected_type)
+        return payload
+
+    async def _verify_claims(
+        self, token: str, expected_type: str | None
+    ) -> tuple[TokenPayload, dict[str, Any]]:
         try:
-            return decode_token(
+            return decode_claims(
                 token,
                 auth_config=self.config,
                 token_payload_schema=self.token_payload_schema,
@@ -244,9 +250,14 @@ class AuthProvider(Generic[T]):
             ) from e
 
     async def refresh(self, refresh_token: str) -> TokenResponse:
-        """Validates a refresh token and generates new access and refresh tokens."""
+        """Validates a refresh token and generates new access and refresh tokens.
+
+        The new tokens keep the scopes and extra claims of the refresh token.
+        """
         await logger.info("Refreshing user token...")
-        payload = await self.verify_token(refresh_token, expected_type="refresh")
+        payload, claims = await self._verify_claims(
+            refresh_token, expected_type="refresh"
+        )
 
         user = await self.user_loader(payload)
         if not user:
@@ -262,7 +273,12 @@ class AuthProvider(Generic[T]):
                 detail="Inactive user",
             )
 
-        token_response = await self.login(sub=payload.sub)
+        extra = {
+            name: value for name, value in claims.items() if name not in RESERVED_CLAIMS
+        }
+        token_response = await self.login(
+            sub=payload.sub, scopes=payload.scopes, extra=extra
+        )
         await logger.info("Token refreshed", sub=payload.sub)
         return token_response
 

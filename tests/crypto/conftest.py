@@ -71,3 +71,9 @@ def create_token_function(expected_type: str) -> Callable[..., str]:
         "password_reset": create_password_reset_token,
         "email_verification": create_email_verification_token,
     }[expected_type]
+
+
+@pytest.fixture(params=["sub", "exp", "iat", "jti", "token_type", "scopes"])
+def reserved_claim(request: pytest.FixtureRequest) -> str:
+    claim: str = request.param
+    return claim

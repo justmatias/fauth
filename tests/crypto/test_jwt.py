@@ -100,3 +100,15 @@ def test_decode_token_raises_invalid_token_when_claims_are_malformed(
 ) -> None:
     with pytest.raises(InvalidTokenError, match="Malformed token payload"):
         decode_token(malformed_token, auth_config=config)
+
+
+@pytest.mark.regression
+def test_create_token_raises_value_error_when_extra_overrides_a_reserved_claim(
+    create_token_function: Callable[..., str],
+    reserved_claim: str,
+    config: AuthConfig,
+) -> None:
+    with pytest.raises(ValueError, match=reserved_claim):
+        create_token_function(
+            sub="user-1", auth_config=config, extra={reserved_claim: "refresh"}
+        )
