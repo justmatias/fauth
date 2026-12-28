@@ -47,9 +47,7 @@ def test_decode_token_raises_token_expired_when_token_is_expired(
     token = create_token_function(sub="user-1", auth_config=config)
 
     with (
-        time_machine.travel(
-            datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=30)
-        ),
+        time_machine.travel(datetime.datetime(2100, 1, 1, tzinfo=datetime.UTC)),
         pytest.raises(TokenExpiredError),
     ):
         decode_token(token, auth_config=config)

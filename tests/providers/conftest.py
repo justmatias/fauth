@@ -148,9 +148,7 @@ def user_token(auth_config: AuthConfig, user: DummyUser) -> str:
 
 @pytest.fixture
 def expired_token(auth_config: AuthConfig) -> str:
-    with time_machine.travel(
-        datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=1)
-    ):
+    with time_machine.travel(datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC)):
         return create_access_token(sub="any-user", auth_config=auth_config)
 
 
@@ -166,9 +164,7 @@ def refresh_token(auth_config: AuthConfig, user: DummyUser) -> str:
 
 @pytest.fixture
 def expired_refresh_token(auth_config: AuthConfig) -> str:
-    with time_machine.travel(
-        datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=1)
-    ):
+    with time_machine.travel(datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC)):
         return create_refresh_token(sub="any-user", auth_config=auth_config)
 
 

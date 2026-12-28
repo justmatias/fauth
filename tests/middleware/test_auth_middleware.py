@@ -2,13 +2,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tests.responses import AuthStateBody, ErrorBody, StatusBody, UserBody
+
 from .conftest import DummyUser
 
 
 def test_middleware_returns_401_when_token_is_missing(client: TestClient) -> None:
     response = client.get("/protected")
     assert response.status_code == 401
-    assert response.json()["detail"] == "Not authenticated"
+    assert ErrorBody.model_validate(response.json()).detail == "Not authenticated"
 
 
 def test_middleware_returns_401_when_token_is_malformed(client: TestClient) -> None:
@@ -16,7 +18,10 @@ def test_middleware_returns_401_when_token_is_malformed(client: TestClient) -> N
         "/protected", headers={"Authorization": "Bearer not-a-valid-jwt"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid token: Failure when decoding token"
+    assert (
+        ErrorBody.model_validate(response.json()).detail
+        == "Invalid token: Failure when decoding token"
+    )
 
 
 def test_middleware_returns_401_when_token_is_expired(
@@ -26,7 +31,7 @@ def test_middleware_returns_401_when_token_is_expired(
         "/protected", headers={"Authorization": f"Bearer {expired_token}"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "Token expired"
+    assert ErrorBody.model_validate(response.json()).detail == "Token expired"
 
 
 @pytest.mark.usefixtures("_populate_user")
@@ -37,7 +42,7 @@ def test_middleware_populates_state_when_token_is_valid(
         "/protected", headers={"Authorization": f"Bearer {user_token}"}
     )
     assert response.status_code == 200
-    assert response.json()["id"] == str(user.id_)
+    assert UserBody.model_validate(response.json()).id == user.id_
 
 
 def test_middleware_returns_401_when_user_is_unknown(
@@ -48,7 +53,7 @@ def test_middleware_returns_401_when_user_is_unknown(
         "/protected", headers={"Authorization": f"Bearer {user_token}"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "User does not exist"
+    assert ErrorBody.model_validate(response.json()).detail == "User does not exist"
 
 
 def test_auto_error_off_passes_request_when_token_is_missing(
@@ -57,8 +62,9 @@ def test_auto_error_off_passes_request_when_token_is_missing(
     client = TestClient(app_auto_error_off)
     response = client.get("/maybe-protected")
     assert response.status_code == 200
-    assert response.json()["authenticated"] is False
-    assert response.json()["has_token"] is False
+    assert AuthStateBody.model_validate(response.json()) == AuthStateBody(
+        authenticated=False, has_token=False
+    )
 
 
 @pytest.mark.usefixtures("_populate_user")
@@ -70,8 +76,9 @@ def test_auto_error_off_populates_state_when_token_valid(
         "/maybe-protected", headers={"Authorization": f"Bearer {user_token}"}
     )
     assert response.status_code == 200
-    assert response.json()["authenticated"] is True
-    assert response.json()["has_token"] is True
+    assert AuthStateBody.model_validate(response.json()) == AuthStateBody(
+        authenticated=True, has_token=True
+    )
 
 
 def test_raw_token_stored_on_state_even_when_decode_fails(
@@ -82,8 +89,9 @@ def test_raw_token_stored_on_state_even_when_decode_fails(
         "/maybe-protected", headers={"Authorization": "Bearer not-a-valid-jwt"}
     )
     assert response.status_code == 200
-    assert response.json()["authenticated"] is False
-    assert response.json()["has_token"] is True
+    assert AuthStateBody.model_validate(response.json()) == AuthStateBody(
+        authenticated=False, has_token=True
+    )
 
 
 def test_middleware_skips_enforcement_when_path_is_excluded(
@@ -92,7 +100,7 @@ def test_middleware_skips_enforcement_when_path_is_excluded(
     client = TestClient(app_with_excludes)
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json()["status"] == "ok"
+    assert StatusBody.model_validate(response.json()).status == "ok"
 
 
 def test_middleware_returns_401_when_path_is_not_excluded(
@@ -110,7 +118,7 @@ def test_require_user_reads_from_state_when_middleware_set(
     client = TestClient(app_with_require_user)
     response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == 200
-    assert response.json()["id"] == str(user.id_)
+    assert UserBody.model_validate(response.json()).id == user.id_
 
 
 @pytest.mark.regression
@@ -122,7 +130,9 @@ def test_middleware_returns_401_when_token_is_not_access(
         "/protected", headers={"Authorization": f"Bearer {non_access_token}"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"].startswith("Invalid token: Expected access got")
+    assert ErrorBody.model_validate(response.json()).detail.startswith(
+        "Invalid token: Expected access got"
+    )
 
 
 @pytest.mark.regression
@@ -135,7 +145,7 @@ def test_auto_error_off_leaves_user_unset_when_token_is_not_access(
         "/maybe-protected", headers={"Authorization": f"Bearer {non_access_token}"}
     )
     assert response.status_code == 200
-    assert response.json()["authenticated"] is False
+    assert not AuthStateBody.model_validate(response.json()).authenticated
 
 
 @pytest.mark.regression
@@ -157,7 +167,7 @@ def test_auto_error_off_protected_route_returns_200_when_token_is_access(
     client = TestClient(app_auto_error_off)
     response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == 200
-    assert response.json()["id"] == str(user.id_)
+    assert UserBody.model_validate(response.json()).id == user.id_
 
 
 @pytest.mark.regression
@@ -168,4 +178,7 @@ def test_protected_route_returns_401_when_token_type_is_missing(
         "/protected", headers={"Authorization": f"Bearer {token_without_type}"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid token: Malformed token payload"
+    assert (
+        ErrorBody.model_validate(response.json()).detail
+        == "Invalid token: Malformed token payload"
+    )

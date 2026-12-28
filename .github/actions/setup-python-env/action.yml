@@ -13,6 +13,10 @@ inputs:
     description: 'Whether to run uv sync after setup'
     required: false
     default: 'true'
+  enable-cache:
+    description: 'Whether uv restores and saves its cache'
+    required: false
+    default: 'auto'
 
 runs:
   using: 'composite'
@@ -27,6 +31,7 @@ runs:
       with:
         version: ${{ inputs.uv-version }}
         python-version: ${{ inputs.python-version }}
+        enable-cache: ${{ inputs.enable-cache }}
 
     - name: Install dependencies
       if: inputs.install-dependencies == 'true'

@@ -7,6 +7,7 @@ from fauth.core import AuthConfig
 from fauth.crypto import hash_password
 from fauth.providers import AuthProvider, FieldNames
 from tests.conftest import FakeIdentityLoader
+from tests.responses import ErrorBody
 
 from .conftest import (
     DummyUser,
@@ -22,13 +23,16 @@ def test_require_user_returns_401_when_token_is_expired(
 ) -> None:
     response = client.get("/user", headers={"Authorization": f"Bearer {expired_token}"})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert response.json()["detail"] == "Token expired"
+    assert ErrorBody.model_validate(response.json()).detail == "Token expired"
 
 
 def test_require_user_returns_401_when_token_is_invalid(client: TestClient) -> None:
     response = client.get("/user", headers={"Authorization": "Bearer not.a.real.jwt"})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert response.json()["detail"] == "Invalid token: Failure when decoding token"
+    assert (
+        ErrorBody.model_validate(response.json()).detail
+        == "Invalid token: Failure when decoding token"
+    )
 
 
 @pytest.mark.usefixtures("_populate_user")
@@ -44,13 +48,13 @@ def test_require_user_returns_401_when_user_is_unknown(
 ) -> None:
     response = client.get("/user", headers={"Authorization": f"Bearer {user_token}"})
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert response.json()["detail"] == "User does not exist"
+    assert ErrorBody.model_validate(response.json()).detail == "User does not exist"
 
 
 def test_require_user_returns_401_when_token_is_missing(client: TestClient) -> None:
     response = client.get("/user")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert response.json()["detail"] == "Not authenticated"
+    assert ErrorBody.model_validate(response.json()).detail == "Not authenticated"
 
 
 @pytest.mark.usefixtures("_populate_inactive_user")
@@ -62,7 +66,7 @@ def test_require_active_user_returns_400_when_user_is_inactive(
         headers={"Authorization": f"Bearer {inactive_user_token}"},
     )
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["detail"] == "Inactive user"
+    assert ErrorBody.model_validate(response.json()).detail == "Inactive user"
 
 
 @pytest.mark.usefixtures("_populate_user")
@@ -122,7 +126,7 @@ def test_require_roles_returns_403_when_role_is_missing(
         "/admin", headers={"Authorization": f"Bearer {no_roles_user_token}"}
     )
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert "Missing role: admin" in response.json()["detail"]
+    assert "Missing role: admin" in ErrorBody.model_validate(response.json()).detail
 
 
 @pytest.mark.usefixtures("_populate_user")
@@ -141,7 +145,9 @@ def test_require_permissions_returns_403_when_permission_is_missing(
         "/writer", headers={"Authorization": f"Bearer {no_perms_user_token}"}
     )
     assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert "requires write permission" in response.json()["detail"]
+    assert (
+        "requires write permission" in ErrorBody.model_validate(response.json()).detail
+    )
 
 
 @pytest.mark.asyncio
@@ -315,7 +321,7 @@ def test_get_token_payload_returns_401_when_token_is_missing(
 ) -> None:
     response = client.get("/token-payload")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert response.json()["detail"] == "Not authenticated"
+    assert ErrorBody.model_validate(response.json()).detail == "Not authenticated"
 
 
 @pytest.mark.regression
@@ -327,7 +333,9 @@ def test_protected_route_returns_401_when_token_is_not_access(
         protected_path, headers={"Authorization": f"Bearer {non_access_token}"}
     )
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert response.json()["detail"].startswith("Invalid token: Expected access got")
+    assert ErrorBody.model_validate(response.json()).detail.startswith(
+        "Invalid token: Expected access got"
+    )
 
 
 @pytest.mark.usefixtures("_populate_user")
@@ -360,4 +368,7 @@ def test_protected_route_returns_401_when_token_type_is_missing(
         "/user", headers={"Authorization": f"Bearer {token_without_type}"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid token: Malformed token payload"
+    assert (
+        ErrorBody.model_validate(response.json()).detail
+        == "Invalid token: Malformed token payload"
+    )

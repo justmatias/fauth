@@ -9,17 +9,20 @@ on:
   schedule:
     - cron: "0 0 * * 0" # 00:00 every Sunday
 
+permissions:
+  contents: read
+
 jobs:
   semgrep_scan:
     name: Semgrep Analysis
     runs-on: ubuntu-latest
     container:
-      image: returntocorp/semgrep
+      image: returntocorp/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Run Semgrep
         run: |

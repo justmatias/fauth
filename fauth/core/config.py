@@ -7,7 +7,7 @@ class AuthConfig(BaseSettings):
     secret_key: str
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
-    refresh_token_expire_minutes: int = 60 * 24 * 7  # 7 days
+    refresh_token_expire_minutes: int = 60 * 24 * 7
     password_reset_token_expire_minutes: int = 15
-    email_verification_token_expire_minutes: int = 60 * 24  # 1 day
+    email_verification_token_expire_minutes: int = 60 * 24
     token_type: Literal["bearer"] = "bearer"

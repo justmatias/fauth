@@ -1,0 +1,5 @@
+rules:
+  # actionlint 1.7.12 rejects GitHub's `$/` self-repository syntax, so local
+  # actions keep the `./` form until actionlint supports it.
+  self-repository:
+    disable: true
