@@ -92,6 +92,7 @@ jobs:
           token: ${{ secrets.GH_TOKEN }}
           ref: main
           fetch-depth: 0
+          persist-credentials: true
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
@@ -102,17 +103,18 @@ jobs:
         id: proposed
         run: |
           VERSION=$(pipx run --spec python-semantic-release semantic-release --noop version --print)
-          echo "proposed=$VERSION" >> $GITHUB_OUTPUT
+          echo "proposed=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Run pycracks
         id: pycracks
         continue-on-error: true
         env:
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          TARGET_VERSION: ${{ steps.proposed.outputs.proposed }}
         run: |
           pipx run pycracks \
             --path "tests" \
-            --target-version "${{ steps.proposed.outputs.proposed }}" \
+            --target-version "$TARGET_VERSION" \
             --test-command "uv run poe test"
 
       - name: Create breaking change commit
@@ -141,6 +143,7 @@ jobs:
           token: ${{ secrets.GH_TOKEN }}
           ref: main
           fetch-depth: 0
+          persist-credentials: true
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env

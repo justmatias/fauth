@@ -7,14 +7,17 @@ on:
   schedule:
     - cron: "0 0 * * 0" # 00:00 every Sunday
 
+permissions:
+  contents: read
+
 jobs:
   snyk_scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
