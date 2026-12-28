@@ -1,3 +1,6 @@
+default_install_hook_types: [pre-commit, commit-msg]
+# Without this, hooks with no stages also run on the commit message.
+default_stages: [pre-commit]
 repos:
   - repo: https://github.com/abravalheri/validate-pyproject
     rev: 'v0.27'
@@ -64,13 +67,33 @@ repos:
           - pwdlib==0.3.0
           - pyjwt==2.15.0
 
+  - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
+    rev: v9.27.0
+    hooks:
+      - id: commitlint
+        stages: [commit-msg]
+        # Lint the file pre-commit passes, not .git/COMMIT_EDITMSG.
+        pass_filenames: true
+        additional_dependencies: ['@commitlint/config-conventional@21.3.0']
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # The online audits need a token, so the hook runs offline.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
   - repo: https://github.com/hadolint/hadolint
     rev: v2.15.1
     hooks:
       - id: hadolint
         args: ['--ignore', 'DL3008,DL3015,DL3002']
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.20.0
+    rev: v0.58.4
     hooks:
       - id: rulepack-lint
-      - id: rulepack-rules

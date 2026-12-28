@@ -4,26 +4,28 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Read-only by default because PR jobs run code from the PR branch.
 permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 jobs:
   lint:
     name: Lint (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
@@ -36,14 +38,15 @@ jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
@@ -55,44 +58,38 @@ jobs:
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: uv run poe test
 
-  update-hooks:
-    name: Update pre-commit hooks
-    if: github.event_name == 'pull_request'
+  security:
+    name: Dependency vulnerability scan
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          ref: ${{ github.head_ref }}
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.13"
 
-      - name: Autoupdate pre-commit hooks
-        run: uv run pre-commit autoupdate
-
-      - name: Commit updated hooks
+      - name: Run pip-audit on the locked dependencies
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          git add .pre-commit-config.yaml
-          git diff --staged --quiet || git commit -m "chore(config): update pre-commit hooks"
-          git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          requirements="$RUNNER_TEMP/requirements-audit.txt"
+          uv export --frozen --all-groups --all-extras --no-emit-project --format requirements-txt -o "$requirements"
+          uvx pip-audit -r "$requirements" --disable-pip --require-hashes
 
   breaking-changes:
     name: Detect breaking changes
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    needs: [lint, test]
+    needs: [lint, test, security]
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ secrets.GH_TOKEN }}
           ref: main
           fetch-depth: 0
 
@@ -132,10 +129,16 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     needs: [breaking-changes]
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ secrets.GH_TOKEN }}
           ref: main
           fetch-depth: 0
 
@@ -148,7 +151,7 @@ jobs:
         id: release
         uses: python-semantic-release/python-semantic-release@b700dbeb1f431a0fcc30a79f3f0869407fe07278 # v10.7.0
         with:
-          github_token: ${{ secrets.RELEASE_TOKEN }}
+          github_token: ${{ secrets.GH_TOKEN }}
 
     outputs:
       released: ${{ steps.release.outputs.released }}
@@ -158,21 +161,25 @@ jobs:
     runs-on: ubuntu-latest
     if: needs.versioning.outputs.released == 'true'
     needs: [versioning]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     environment:
       name: pypi
       url: https://pypi.org/p/fauth
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           ref: main
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.13"
           install-dependencies: "false"
+          enable-cache: "false"
 
       - name: Build package
         run: uv build

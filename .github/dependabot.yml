@@ -10,3 +10,15 @@ updates:
       prefix: 'fix'
       prefix-development: 'fix'
       include: 'scope'
+
+  - package-ecosystem: 'uv'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    cooldown:
+      default-days: 7
+    versioning-strategy: 'increase-if-necessary'
+    commit-message:
+      prefix: 'fix'
+      prefix-development: 'chore'
+      include: 'scope'

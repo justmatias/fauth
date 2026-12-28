@@ -41,6 +41,13 @@ To preview the documentation locally:
 uv run --extra docs mkdocs serve
 ```
 
+## Commits added by CI
+
+On pull requests from branches of this repository, CI may push commits that
+update the pre-commit hooks and the shared rule packs. Pull before you push
+again. A rule upgrade can report new findings, which the same pull request has
+to fix. Pull requests from forks and from Dependabot are not updated.
+
 ## Making a change
 
 1. Fork the repository and create a branch from `main`, named

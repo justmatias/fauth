@@ -1,0 +1,26 @@
+name: Rulepack upgrade
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: Upgrade rule sources
+    # The push can't reach a fork, and Dependabot runs don't get the secret.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+          # Not GITHUB_TOKEN: its pushes don't start CI.
+          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: true
+
+      - uses: justmatias/rulepack/.github/actions/upgrade@5add58f44520da37cefd68fc6585216a3ddd0798 # v0.58.4

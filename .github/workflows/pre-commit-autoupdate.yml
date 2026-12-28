@@ -1,0 +1,52 @@
+name: Pre-commit autoupdate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  autoupdate:
+    name: Autoupdate pre-commit hooks
+    # The push can't reach a fork, and Dependabot runs don't get the secret.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+          # Not GITHUB_TOKEN: its pushes don't start CI.
+          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: true
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.13"
+
+      # autoupdate takes the newest tag, pre-releases included: keep the old rev for those.
+      - name: Autoupdate pre-commit hooks
+        run: |
+          set -o pipefail
+          uv run pre-commit autoupdate | tee "$RUNNER_TEMP/autoupdate.log"
+          { grep -E ' updating \S+ -> \S*[0-9](a|b|rc|dev)[0-9]*$' "$RUNNER_TEMP/autoupdate.log" || true; } |
+            while read -r _ _ old _ new; do
+              sed -i "s/$new/$old/" .pre-commit-config.yaml
+            done
+
+      # hookpin exits 1 when it rewrites the pins; a second run fails only on a real error.
+      - name: Sync uv additional dependencies
+        run: uv run pre-commit run hookpin --all-files || uv run pre-commit run hookpin --all-files
+
+      - name: Push the updated hooks
+        run: |
+          git add .pre-commit-config.yaml
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "chore(config): autoupdate pre-commit hooks"
+          git push
