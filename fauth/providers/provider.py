@@ -133,6 +133,9 @@ class AuthProvider(Generic[T]):
             user: Annotated[T, Depends(self.require_active_user)],
         ) -> T:
             user_permissions = getattr(user, self.field_names.permissions, [])
+            # A lone string would otherwise be searched by substring.
+            if isinstance(user_permissions, (str, enum.Enum)):
+                user_permissions = [user_permissions]
             required_permissions = set(permissions)
             for permission in required_permissions:
                 if permission not in user_permissions:

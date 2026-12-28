@@ -14,6 +14,7 @@ from .conftest import (
     EnumRoleUser,
     FakeUserLoader,
     Role,
+    StringPermissionsUser,
     StringRoleUser,
 )
 
@@ -372,3 +373,25 @@ def test_protected_route_returns_401_when_token_type_is_missing(
         ErrorBody.model_validate(response.json()).detail
         == "Invalid token: Malformed token payload"
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.regression
+async def test_require_permissions_raises_403_when_string_only_contains_permission(
+    provider: AuthProvider[DummyUser], string_permissions_user: StringPermissionsUser
+) -> None:
+    permission_checker = provider.require_permissions(["read"])
+
+    with pytest.raises(HTTPException) as excinfo:
+        await permission_checker(string_permissions_user)
+
+    assert excinfo.value.status_code == status.HTTP_403_FORBIDDEN
+
+
+@pytest.mark.asyncio
+async def test_require_permissions_returns_user_when_string_is_the_permission(
+    provider: AuthProvider[DummyUser], string_permissions_user: StringPermissionsUser
+) -> None:
+    permission_checker = provider.require_permissions(["readwrite"])
+
+    assert await permission_checker(string_permissions_user) is string_permissions_user

@@ -46,6 +46,10 @@ class CombinedRolesUser(BaseModel):
     role: str = "admin"
 
 
+class StringPermissionsUser(BaseModel):
+    permissions: str = "readwrite"
+
+
 class DummyUser(BaseModel):
     id_: UUID = Field(default_factory=uuid4)
     hashed_password: str = Field(
@@ -74,6 +78,11 @@ def string_role_user() -> StringRoleUser:
 @pytest.fixture
 def enum_role_user() -> EnumRoleUser:
     return EnumRoleUser()
+
+
+@pytest.fixture
+def string_permissions_user() -> StringPermissionsUser:
+    return StringPermissionsUser()
 
 
 @pytest.fixture
