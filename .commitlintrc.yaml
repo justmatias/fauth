@@ -1,3 +1,5 @@
 extends: ['@commitlint/config-conventional']
 rules:
   header-max-length: [2, always, 72]
+  # The types in CONTRIBUTING.md, which semantic-release reads.
+  type-enum: [2, always, [chore, docs, feat, fix, refactor]]
