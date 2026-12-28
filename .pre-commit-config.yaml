@@ -48,24 +48,24 @@ repos:
       - id: pylint
         types: [python]
         additional_dependencies:
-          - pydantic==2.13.4
-          - pydantic-settings==2.15.0
-          - pytest==9.1.1
-          - polyfactory==3.3.0
-          - fastapi==0.141.1
+          - pydantic==2.14.4
+          - pydantic-settings==2.16.4
+          - pytest==9.2.0
+          - polyfactory==3.5.0
+          - fastapi==0.169.1
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
     hooks:
       - id: mypy
         additional_dependencies:
-          - pydantic==2.13.4
-          - pydantic-settings==2.15.0
-          - pytest==9.1.1
-          - polyfactory==3.3.0
-          - fastapi==0.141.1
-          - pwdlib==0.3.0
-          - pyjwt==2.15.0
+          - pydantic==2.14.4
+          - pydantic-settings==2.16.4
+          - pytest==9.2.0
+          - polyfactory==3.5.0
+          - fastapi==0.169.1
+          - pwdlib==0.4.2
+          - pyjwt==2.15.1
 
   - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: v9.27.0
