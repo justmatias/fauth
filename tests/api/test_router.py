@@ -1,11 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.responses import ErrorBody, MessageBody
+
 
 def test_secure_router_returns_401_when_token_is_missing(client: TestClient) -> None:
     response = client.get("/secure")
     assert response.status_code == 401
-    assert response.json()["detail"] == "Not authenticated"
+    assert ErrorBody.model_validate(response.json()).detail == "Not authenticated"
 
 
 @pytest.mark.usefixtures("_populate_dummy_user")
@@ -17,7 +19,7 @@ def test_secure_router_returns_200_when_user_is_active(
         "/secure", headers={"Authorization": f"Bearer {user_access_token}"}
     )
     assert response.status_code == 200
-    assert response.json()["msg"] == "secret"
+    assert MessageBody.model_validate(response.json()).msg == "secret"
 
 
 @pytest.mark.usefixtures("_populate_inactive_dummy_user")
@@ -29,7 +31,7 @@ def test_secure_router_returns_400_when_user_is_inactive(
         "/secure", headers={"Authorization": f"Bearer {inactive_user_access_token}"}
     )
     assert response.status_code == 400
-    assert response.json()["detail"] == "Inactive user"
+    assert ErrorBody.model_validate(response.json()).detail == "Inactive user"
 
 
 @pytest.mark.regression
@@ -41,4 +43,6 @@ def test_secure_router_returns_401_when_token_is_not_access(
         "/secure", headers={"Authorization": f"Bearer {non_access_token}"}
     )
     assert response.status_code == 401
-    assert response.json()["detail"].startswith("Invalid token: Expected access got")
+    assert ErrorBody.model_validate(response.json()).detail.startswith(
+        "Invalid token: Expected access got"
+    )
