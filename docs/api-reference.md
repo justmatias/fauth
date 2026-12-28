@@ -76,9 +76,12 @@ AuthProvider(
 | `require_permissions(perms)`        | `Callable`      | Returns a dependency that demands the user has all specified permissions |
 | `authenticate(identifier, password)`| `T`             | Verifies credentials via `IdentityLoader` + password check              |
 | `login(sub, scopes?, extra?)`       | `TokenResponse` | Issues access + refresh tokens for a given subject                       |
+| `refresh(refresh_token)`            | `TokenResponse` | Issues new tokens with the refresh token's scopes and extra claims       |
 | `get_security_scheme()`             | `SecurityBase`  | Returns the OpenAPI security scheme for docs                             |
 
 `extra` cannot set `sub`, `exp`, `iat`, `jti`, `token_type` or `scopes`; doing so raises `ValueError`.
+
+`refresh()` copies scopes and extra claims from the refresh token, so a change to them takes effect at the next login.
 
 ## `UserLoader` Protocol
 

@@ -50,6 +50,10 @@ class StringPermissionsUser(BaseModel):
     permissions: str = "readwrite"
 
 
+class TenantPayload(TokenPayload):
+    tenant_id: str
+
+
 class DummyUser(BaseModel):
     id_: UUID = Field(default_factory=uuid4)
     hashed_password: str = Field(
@@ -105,6 +109,17 @@ def provider(
         config=auth_config,
         user_loader=user_loader,
         identity_loader=identity_loader,
+    )
+
+
+@pytest.fixture
+def tenant_provider(
+    auth_config: AuthConfig, user_loader: FakeUserLoader[DummyUser]
+) -> AuthProvider[DummyUser]:
+    return AuthProvider(
+        config=auth_config,
+        user_loader=user_loader,
+        token_payload_schema=TenantPayload,
     )
 
 

@@ -108,6 +108,34 @@ def create_email_verification_token(
     )
 
 
+def decode_claims(
+    token: str,
+    *,
+    auth_config: AuthConfig,
+    token_payload_schema: type[TokenPayload] = TokenPayload,
+    expected_type: str | None = None,
+) -> tuple[TokenPayload, dict[str, Any]]:
+    """Like ``decode_token``, but also returns the claims exactly as signed."""
+    try:
+        claims = pyjwt.decode(
+            token,
+            auth_config.secret_key,
+            algorithms=[auth_config.algorithm],
+        )
+        payload = token_payload_schema(**claims)
+        if expected_type and payload.token_type != expected_type:
+            raise InvalidTokenError(
+                f"Expected {expected_type} got {payload.token_type}"
+            )
+        return payload, claims
+    except pyjwt.ExpiredSignatureError as e:
+        raise TokenExpiredError("Token has expired") from e
+    except pyjwt.InvalidTokenError as e:
+        raise InvalidTokenError("Failure when decoding token") from e
+    except ValidationError as e:
+        raise InvalidTokenError("Malformed token payload") from e
+
+
 def decode_token(
     token: str,
     *,
@@ -115,21 +143,10 @@ def decode_token(
     token_payload_schema: type[TokenPayload] = TokenPayload,
     expected_type: str | None = None,
 ) -> TokenPayload:
-    try:
-        decoded = pyjwt.decode(
-            token,
-            auth_config.secret_key,
-            algorithms=[auth_config.algorithm],
-        )
-        payload = token_payload_schema(**decoded)
-        if expected_type and payload.token_type != expected_type:
-            raise InvalidTokenError(
-                f"Expected {expected_type} got {payload.token_type}"
-            )
-        return payload
-    except pyjwt.ExpiredSignatureError as e:
-        raise TokenExpiredError("Token has expired") from e
-    except pyjwt.InvalidTokenError as e:
-        raise InvalidTokenError("Failure when decoding token") from e
-    except ValidationError as e:
-        raise InvalidTokenError("Malformed token payload") from e
+    payload, _ = decode_claims(
+        token,
+        auth_config=auth_config,
+        token_payload_schema=token_payload_schema,
+        expected_type=expected_type,
+    )
+    return payload
