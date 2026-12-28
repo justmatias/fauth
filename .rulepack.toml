@@ -5,7 +5,7 @@ packs = ["mstack/python-core", "mstack/testing"]
 
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
-ref = "v8.5.0"
+ref = "v11.0.0"
 
 [scan]
 exclude = []
