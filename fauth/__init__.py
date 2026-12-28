@@ -21,7 +21,7 @@ from .crypto import (
     verify_password,
 )
 from .middleware import AuthMiddleware
-from .providers import AuthProvider, FieldNames, UserLoader
+from .providers import Authenticated, AuthProvider, FieldNames, UserLoader
 from .transports import BearerTransport, Transport
 
 __version__ = version("fauth")
@@ -30,6 +30,7 @@ __all__ = [
     "AuthConfig",
     "AuthMiddleware",
     "AuthProvider",
+    "Authenticated",
     "BearerTransport",
     "FAuthError",
     "FieldNames",
