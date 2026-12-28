@@ -1,5 +1,6 @@
 import enum
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any, Generic, TypeVar
 
 from fastapi import Depends, HTTPException, Request, status
@@ -27,6 +28,22 @@ from .protocols import IdentityLoader, UserLoader
 T = TypeVar("T")
 
 
+@dataclass(frozen=True)
+class Authenticated(Generic[T]):
+    """The user behind a request and the access token payload that named them."""
+
+    user: T
+    payload: TokenPayload
+
+
+def _outcomes(request: Request) -> dict[Any, Any]:
+    """Per-request authentication outcomes, keyed by the provider that made them."""
+    if not hasattr(request.state, "fauth_outcomes"):
+        request.state.fauth_outcomes = {}
+    outcomes: dict[Any, Any] = request.state.fauth_outcomes
+    return outcomes
+
+
 class AuthProvider(Generic[T]):
     """
     Main authentication API. Creates tokens, checks user roles,
@@ -52,16 +69,25 @@ class AuthProvider(Generic[T]):
             transport = BearerTransport()
         self.transport = transport
 
-    async def require_user(self, request: Request) -> T:
-        """Utility to get the currently authenticated user.
+    async def authenticate_request(self, request: Request) -> Authenticated[T]:
+        """Authenticates the request's access token and loads its user.
 
-        If AuthMiddleware is registered, reads directly from request.state (fast path).
-        Otherwise extracts and validates the access token from the transport.
+        The outcome, success or ``HTTPException``, is remembered for the request,
+        so ``AuthMiddleware`` and the dependencies share one user lookup.
         """
-        user: T | None = getattr(request.state, "user", None)
-        if user:
-            return user
+        outcomes = _outcomes(request)
+        if self not in outcomes:
+            try:
+                outcomes[self] = await self._authenticate_token(request)
+            except HTTPException as e:
+                outcomes[self] = e
 
+        outcome: Authenticated[T] | HTTPException = outcomes[self]
+        if isinstance(outcome, HTTPException):
+            raise outcome
+        return outcome
+
+    async def _authenticate_token(self, request: Request) -> Authenticated[T]:
         token = await self.transport(request)
         if not token:
             await logger.error("Authentication failed", reason="Missing token")
@@ -87,7 +113,12 @@ class AuthProvider(Generic[T]):
             )
 
         await logger.debug("User authenticated", sub=payload.sub)
-        return user
+        return Authenticated(user=user, payload=payload)
+
+    async def require_user(self, request: Request) -> T:
+        """Utility to get the currently authenticated user."""
+        authenticated = await self.authenticate_request(request)
+        return authenticated.user
 
     async def require_active_user(self, request: Request) -> T:
         """Utility to get the currently authenticated active user."""
@@ -211,6 +242,10 @@ class AuthProvider(Generic[T]):
 
     async def get_token_payload(self, request: Request) -> TokenPayload:
         """Dependency returning the current access token's payload."""
+        outcome = _outcomes(request).get(self)
+        if isinstance(outcome, Authenticated):
+            return outcome.payload
+
         token = await self.transport(request)
         if not token:
             raise HTTPException(

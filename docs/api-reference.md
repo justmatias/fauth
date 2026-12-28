@@ -70,6 +70,7 @@ AuthProvider(
 
 | Method                              | Returns         | Description                                                              |
 | ----------------------------------- | --------------- | ------------------------------------------------------------------------ |
+| `authenticate_request(request)`     | `Authenticated[T]` | Validates the request's access token and loads the user, once per request |
 | `require_user`                      | `T`             | FastAPI dependency — extracts and validates the access token, loads the user |
 | `require_active_user`               | `T`             | Like `require_user`, but also checks `user.is_active`                    |
 | `require_roles(roles)`              | `Callable`      | Returns a dependency that demands the user has all specified roles       |
@@ -82,6 +83,23 @@ AuthProvider(
 `extra` cannot set `sub`, `exp`, `iat`, `jti`, `token_type` or `scopes`; doing so raises `ValueError`.
 
 `refresh()` copies scopes and extra claims from the refresh token, so a change to them takes effect at the next login.
+
+## `AuthMiddleware`
+
+Authenticates every request with an `AuthProvider`, so it shares that provider's configuration, user loader, transport and payload schema.
+
+```python
+from fauth import AuthMiddleware
+
+app.add_middleware(
+    AuthMiddleware,
+    auth_provider=auth,
+    auto_error=True,
+    exclude_paths=["/login", "/health"],
+)
+```
+
+It sets `request.state.user` and `request.state.token_payload`. With `auto_error=False`, unauthenticated requests reach the route. Dependencies of the same provider reuse the middleware's result. It does not check the active status; use `require_active_user` for that.
 
 ## `UserLoader` Protocol
 

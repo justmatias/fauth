@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
-from fauth.core import AuthConfig
+from fauth.core import AuthConfig, TokenPayload
 from fauth.crypto import create_access_token, hash_password
 from fauth.middleware import AuthMiddleware
 from fauth.providers import AuthProvider
@@ -23,14 +23,24 @@ class DummyUser(BaseModel):
     is_active: bool = Field(default=True)
 
 
+class CountingUserLoader(FakeUserLoader[DummyUser]):
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls = 0
+
+    async def __call__(self, token_payload: TokenPayload) -> DummyUser | None:
+        self.calls += 1
+        return await super().__call__(token_payload)
+
+
 @pytest.fixture
 def user() -> DummyUser:
     return DummyUser()
 
 
 @pytest.fixture
-def user_loader() -> FakeUserLoader[DummyUser]:
-    return FakeUserLoader()
+def user_loader() -> CountingUserLoader:
+    return CountingUserLoader()
 
 
 @pytest.fixture
@@ -42,15 +52,11 @@ def provider(
 
 
 @pytest.fixture
-def app(
-    auth_config: AuthConfig,
-    user_loader: FakeUserLoader[DummyUser],
-) -> FastAPI:
+def app(provider: AuthProvider[DummyUser]) -> FastAPI:
     _app = FastAPI()
     _app.add_middleware(
         AuthMiddleware,
-        config=auth_config,
-        user_loader=user_loader,
+        auth_provider=provider,
     )
 
     @_app.get("/protected")
@@ -62,15 +68,12 @@ def app(
 
 @pytest.fixture
 def app_auto_error_off(
-    auth_config: AuthConfig,
-    user_loader: FakeUserLoader[DummyUser],
     provider: AuthProvider[DummyUser],
 ) -> FastAPI:
     _app = FastAPI()
     _app.add_middleware(
         AuthMiddleware,
-        config=auth_config,
-        user_loader=user_loader,
+        auth_provider=provider,
         auto_error=False,
     )
 
@@ -90,15 +93,11 @@ def app_auto_error_off(
 
 
 @pytest.fixture
-def app_with_excludes(
-    auth_config: AuthConfig,
-    user_loader: FakeUserLoader[DummyUser],
-) -> FastAPI:
+def app_with_excludes(provider: AuthProvider[DummyUser]) -> FastAPI:
     _app = FastAPI()
     _app.add_middleware(
         AuthMiddleware,
-        config=auth_config,
-        user_loader=user_loader,
+        auth_provider=provider,
         exclude_paths=["/health"],
     )
 
@@ -111,20 +110,51 @@ def app_with_excludes(
 
 @pytest.fixture
 def app_with_require_user(
-    auth_config: AuthConfig,
-    user_loader: FakeUserLoader[DummyUser],
     provider: AuthProvider[DummyUser],
 ) -> FastAPI:
     _app = FastAPI()
     _app.add_middleware(
         AuthMiddleware,
-        config=auth_config,
-        user_loader=user_loader,
+        auth_provider=provider,
     )
 
     @_app.get("/me")
     async def me(
         current_user: Annotated[DummyUser, Depends(provider.require_user)],
+    ) -> dict[str, Any]:
+        return {"id": str(current_user.id_)}
+
+    return _app
+
+
+@pytest.fixture
+def app_with_dependencies(provider: AuthProvider[DummyUser]) -> FastAPI:
+    _app = FastAPI()
+    _app.add_middleware(AuthMiddleware, auth_provider=provider, auto_error=False)
+
+    @_app.get("/me")
+    async def me(
+        current_user: Annotated[DummyUser, Depends(provider.require_user)],
+        payload: Annotated[TokenPayload, Depends(provider.get_token_payload)],
+    ) -> dict[str, Any]:
+        return {"id": str(current_user.id_), "sub": payload.sub}
+
+    return _app
+
+
+@pytest.fixture
+def app_with_second_provider(
+    auth_config: AuthConfig, provider: AuthProvider[DummyUser]
+) -> FastAPI:
+    other_provider = AuthProvider(
+        config=auth_config, user_loader=FakeUserLoader[DummyUser]()
+    )
+    _app = FastAPI()
+    _app.add_middleware(AuthMiddleware, auth_provider=provider)
+
+    @_app.get("/other")
+    async def other(
+        current_user: Annotated[DummyUser, Depends(other_provider.require_user)],
     ) -> dict[str, Any]:
         return {"id": str(current_user.id_)}
 

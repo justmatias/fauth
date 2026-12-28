@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from tests.responses import AuthStateBody, ErrorBody, StatusBody, UserBody
 
-from .conftest import DummyUser
+from .conftest import CountingUserLoader, DummyUser
 
 
 def test_middleware_returns_401_when_token_is_missing(client: TestClient) -> None:
@@ -182,3 +182,45 @@ def test_protected_route_returns_401_when_token_type_is_missing(
         ErrorBody.model_validate(response.json()).detail
         == "Invalid token: Malformed token payload"
     )
+
+
+@pytest.mark.regression
+@pytest.mark.usefixtures("_populate_user")
+def test_user_is_loaded_once_when_dependencies_follow_the_middleware(
+    app_with_dependencies: FastAPI,
+    user_loader: CountingUserLoader,
+    user_token: str,
+) -> None:
+    client = TestClient(app_with_dependencies)
+
+    response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
+
+    assert response.status_code == 200
+    assert user_loader.calls == 1
+
+
+@pytest.mark.regression
+def test_unknown_user_is_loaded_once_when_auto_error_is_off(
+    app_with_dependencies: FastAPI,
+    user_loader: CountingUserLoader,
+    user_token: str,
+) -> None:
+    client = TestClient(app_with_dependencies)
+
+    response = client.get("/me", headers={"Authorization": f"Bearer {user_token}"})
+
+    assert response.status_code == 401
+    assert ErrorBody.model_validate(response.json()).detail == "User does not exist"
+    assert user_loader.calls == 1
+
+
+@pytest.mark.usefixtures("_populate_user")
+def test_require_user_returns_401_when_another_provider_authenticated(
+    app_with_second_provider: FastAPI, user_token: str
+) -> None:
+    client = TestClient(app_with_second_provider)
+
+    response = client.get("/other", headers={"Authorization": f"Bearer {user_token}"})
+
+    assert response.status_code == 401
+    assert ErrorBody.model_validate(response.json()).detail == "User does not exist"
